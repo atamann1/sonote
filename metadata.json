@@ -1,0 +1,6 @@
+{
+  "name": "Sonote",
+  "description": "Application mobile et bureau pour enregistrer, retranscrire vos notes vocales en texte et générer un résumé automatique structuré.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

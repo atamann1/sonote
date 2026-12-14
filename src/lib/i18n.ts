@@ -1,0 +1,823 @@
+import type { NoteCategory, SummaryStyle } from '../types/note';
+
+export type UiLang = 'fr' | 'en' | 'es' | 'de' | 'it' | 'pt' | 'ar';
+
+export const UI_LANG_OPTIONS: { code: UiLang; short: string; label: string }[] = [
+  { code: 'fr', short: 'FR', label: 'Français' },
+  { code: 'en', short: 'EN', label: 'English' },
+  { code: 'es', short: 'ES', label: 'Español' },
+  { code: 'de', short: 'DE', label: 'Deutsch' },
+  { code: 'it', short: 'IT', label: 'Italiano' },
+  { code: 'pt', short: 'PT', label: 'Português' },
+  { code: 'ar', short: 'AR', label: 'العربية' },
+];
+
+export const AUDIO_OUTPUT_LANGUAGES: { value: string; autoLabelKey?: true; label?: string }[] = [
+  { value: 'auto', autoLabelKey: true },
+  { value: 'Français', label: 'Français' },
+  { value: 'English', label: 'English' },
+  { value: 'Español', label: 'Español' },
+  { value: 'Deutsch', label: 'Deutsch' },
+  { value: 'Italiano', label: 'Italiano' },
+  { value: 'Português', label: 'Português' },
+  { value: 'Nederlands', label: 'Nederlands' },
+  { value: 'Polski', label: 'Polski' },
+  { value: 'Türkçe', label: 'Türkçe' },
+  { value: 'Русский', label: 'Русский' },
+  { value: 'العربية', label: 'العربية' },
+  { value: '中文', label: '中文' },
+  { value: '日本語', label: '日本語' },
+  { value: '한국어', label: '한국어' },
+  { value: 'हिन्दी', label: 'हिन्दी' },
+];
+
+const UI_STORAGE_KEY = 'sonote_ui_lang_v1';
+
+export function getInitialUiLang(): UiLang {
+  try {
+    const saved = localStorage.getItem(UI_STORAGE_KEY);
+    if (saved && UI_LANG_OPTIONS.some((o) => o.code === saved)) {
+      return saved as UiLang;
+    }
+    const nav = (navigator.language || 'fr').slice(0, 2).toLowerCase();
+    if (UI_LANG_OPTIONS.some((o) => o.code === nav)) {
+      return nav as UiLang;
+    }
+  } catch {
+    // Default to French
+  }
+  return 'fr';
+}
+
+export function persistUiLang(lang: UiLang): void {
+  try {
+    localStorage.setItem(UI_STORAGE_KEY, lang);
+  } catch {
+    // Ignore
+  }
+}
+
+export interface Translations {
+  pageTitle: string;
+  locale: string;
+  navNotes: string;
+  navStudio: string;
+  navSyncCloud: string;
+  navSync: string;
+  newNoteBtn: string;
+  recordBtnShort: string;
+  mobileTabNotes: string;
+  mobileTabRecord: string;
+  mobileTabAccount: string;
+  mobileTabSync: string;
+  syncErrorPrefix: string;
+  emptyDesktopTitle: string;
+  emptyDesktopDesc: string;
+  openStudioBtn: string;
+
+  // Sidebar
+  searchPlaceholder: string;
+  filterAll: string;
+  filterFavorites: string;
+  categories: Record<NoteCategory, string>;
+  emptyListMatchTitle: string;
+  emptyListMatchDesc: string;
+  emptyListTitle: string;
+  emptyListDesc: string;
+  interfaceLangLabel: string;
+
+  // Studio
+  studioTitle: string;
+  studioSubtitle: string;
+  summaryStyles: Record<SummaryStyle, string>;
+  spokenLangLabel: string;
+  summaryLangLabel: string;
+  langAuto: string;
+  langSameAsAudio: string;
+  statusRecording: string;
+  statusPaused: string;
+  statusReady: string;
+  stageSending: string;
+  stageProcessing: string;
+  stageSaving: string;
+  analyzing: string;
+  cancel: string;
+  finishAndSummarize: string;
+  importTitle: string;
+  importHint: string;
+  chooseFile: string;
+  errFileTooLarge: string;
+  errEmptyRecording: string;
+  errMicDenied: string;
+  errMicUnavailable: string;
+  errNoMediaRecorder: string;
+  errTranscribeFailed: string;
+
+  // Detail
+  backNotes: string;
+  exportBtn: string;
+  confirmDelete: string;
+  wordsLabel: string;
+  tabSummary: string;
+  tabTranscript: string;
+  regenerate: string;
+  copy: string;
+  copied: string;
+  noSummary: string;
+  keyPointsTitle: string;
+  actionItemsTitle: string;
+  transcriptSubtitle: string;
+  edit: string;
+  save: string;
+  saveAndSummarize: string;
+  targetSummaryLang: string;
+
+  // Sync
+  syncTitle: string;
+  syncSubtitle: string;
+  signOut: string;
+  cloudActive: string;
+  syncedNotesSingular: string;
+  syncedNotesPlural: string;
+  localUnsyncedSingular: string;
+  localUnsyncedPlural: string;
+  importCloudHint: string;
+  importToCloud: string;
+  migratedDone: string;
+  connectGoogleTitle: string;
+  connectGoogleDescPrefix: string;
+  connectGoogleDescLocalSingular: string;
+  connectGoogleDescLocalPlural: string;
+  connectGoogleDescSuffix: string;
+  featurePhone: string;
+  featureDesktop: string;
+  continueGoogle: string;
+}
+
+const FR: Translations = {
+  pageTitle: 'Sonote — Retranscription vocale et résumé automatique',
+  locale: 'fr-FR',
+  navNotes: 'Mes notes',
+  navStudio: 'Studio vocal',
+  navSyncCloud: 'Compte cloud',
+  navSync: 'Synchroniser',
+  newNoteBtn: 'Nouvelle note',
+  recordBtnShort: 'Enregistrer',
+  mobileTabNotes: 'Notes',
+  mobileTabRecord: 'Enregistrer',
+  mobileTabAccount: 'Compte',
+  mobileTabSync: 'Sync',
+  syncErrorPrefix: 'Erreur de synchronisation :',
+  emptyDesktopTitle: 'Aucune note sélectionnée',
+  emptyDesktopDesc: 'Choisissez une note dans la liste ou ouvrez le studio vocal pour en enregistrer une nouvelle.',
+  openStudioBtn: 'Ouvrir le studio vocal',
+  searchPlaceholder: 'Rechercher une note ou un mot-clé…',
+  filterAll: 'Toutes',
+  filterFavorites: 'Favoris',
+  categories: { reunion: 'Réunion', idee: 'Idée', tache: 'Tâches', perso: 'Personnel', autre: 'Autre' },
+  emptyListMatchTitle: 'Aucune note correspondante',
+  emptyListMatchDesc: 'Modifiez votre recherche ou réinitialisez le filtre.',
+  emptyListTitle: 'Aucune note vocale pour l’instant',
+  emptyListDesc: 'Enregistrez votre première note vocale pour obtenir sa transcription et son résumé.',
+  interfaceLangLabel: 'Langue du site',
+  studioTitle: 'Studio vocal',
+  studioSubtitle: 'Enregistrez au micro ou importez un fichier audio dans n’importe quelle langue.',
+  summaryStyles: {
+    concise: 'Synthèse courte',
+    detailed: 'Résumé détaillé',
+    action: 'Plan d’action',
+    email: 'Brouillon d’e-mail',
+  },
+  spokenLangLabel: 'Audio :',
+  summaryLangLabel: 'Résumé :',
+  langAuto: 'Auto',
+  langSameAsAudio: 'Même langue',
+  statusRecording: 'Enregistrement en cours',
+  statusPaused: 'Enregistrement en pause',
+  statusReady: 'Prêt à enregistrer',
+  stageSending: 'Envoi de l’enregistrement…',
+  stageProcessing: 'Retranscription et résumé…',
+  stageSaving: 'Sauvegarde de la note…',
+  analyzing: 'Analyse en cours…',
+  cancel: 'Annuler',
+  finishAndSummarize: 'Terminer et résumer',
+  importTitle: 'Importer un mémo vocal ou fichier audio',
+  importHint: 'MP3, M4A, WAV, WebM, OGG jusqu’à 25 Mo',
+  chooseFile: 'Choisir un fichier',
+  errFileTooLarge: 'Le fichier audio dépasse 25 Mo. Veuillez choisir un fichier plus léger.',
+  errEmptyRecording: 'L’enregistrement est vide. Réessayez.',
+  errMicDenied: 'Accès au microphone refusé. Autorisez le microphone ou importez un fichier audio.',
+  errMicUnavailable: 'Impossible d’accéder au microphone sur cet appareil.',
+  errNoMediaRecorder: 'Votre navigateur ne prend pas en charge l’enregistrement micro. Importez un fichier audio.',
+  errTranscribeFailed: 'Échec de la retranscription audio.',
+  backNotes: 'Notes',
+  exportBtn: 'Exporter',
+  confirmDelete: 'Confirmer',
+  wordsLabel: 'mots',
+  tabSummary: 'Résumé automatique',
+  tabTranscript: 'Transcription complète',
+  regenerate: 'Régénérer',
+  copy: 'Copier',
+  copied: 'Copié',
+  noSummary: 'Aucun résumé disponible.',
+  keyPointsTitle: 'Points clés',
+  actionItemsTitle: 'Actions à suivre',
+  transcriptSubtitle: 'Retranscription fidèle de votre enregistrement vocal.',
+  edit: 'Modifier',
+  save: 'Enregistrer',
+  saveAndSummarize: 'Enregistrer et résumer',
+  targetSummaryLang: 'Langue du résumé :',
+  syncTitle: 'Synchronisation & Langue',
+  syncSubtitle: 'Retrouvez vos notes sur téléphone et ordinateur, et choisissez la langue du site.',
+  signOut: 'Déconnexion',
+  cloudActive: 'Synchronisation cloud active',
+  syncedNotesSingular: 'note synchronisée',
+  syncedNotesPlural: 'notes synchronisées',
+  localUnsyncedSingular: 'note locale non synchronisée',
+  localUnsyncedPlural: 'notes locales non synchronisées',
+  importCloudHint: 'Transférez-les vers votre compte pour y accéder depuis tous vos appareils.',
+  importToCloud: 'Importer vers le cloud',
+  migratedDone: 'Vos notes locales ont bien été transférées vers votre compte cloud.',
+  connectGoogleTitle: 'Connectez votre compte Google',
+  connectGoogleDescPrefix: 'Vos notes sont actuellement enregistrées sur cet appareil (',
+  connectGoogleDescLocalSingular: 'note locale',
+  connectGoogleDescLocalPlural: 'notes locales',
+  connectGoogleDescSuffix: '). Connectez-vous pour les synchroniser entre téléphone et ordinateur.',
+  featurePhone: 'Dictez en déplacement depuis votre téléphone',
+  featureDesktop: 'Relisez et exportez sur votre ordinateur',
+  continueGoogle: 'Continuer avec Google',
+};
+
+const EN: Translations = {
+  pageTitle: 'Sonote — Voice Transcription & Auto Summary',
+  locale: 'en-US',
+  navNotes: 'My notes',
+  navStudio: 'Voice studio',
+  navSyncCloud: 'Cloud account',
+  navSync: 'Sync',
+  newNoteBtn: 'New note',
+  recordBtnShort: 'Record',
+  mobileTabNotes: 'Notes',
+  mobileTabRecord: 'Record',
+  mobileTabAccount: 'Account',
+  mobileTabSync: 'Sync',
+  syncErrorPrefix: 'Sync error:',
+  emptyDesktopTitle: 'No note selected',
+  emptyDesktopDesc: 'Pick a note from the list or open the voice studio to record a new one.',
+  openStudioBtn: 'Open voice studio',
+  searchPlaceholder: 'Search notes or keywords…',
+  filterAll: 'All',
+  filterFavorites: 'Favorites',
+  categories: { reunion: 'Meeting', idee: 'Idea', tache: 'Tasks', perso: 'Personal', autre: 'Other' },
+  emptyListMatchTitle: 'No matching notes',
+  emptyListMatchDesc: 'Try a different search query or reset the filter.',
+  emptyListTitle: 'No voice notes yet',
+  emptyListDesc: 'Record your first voice note to generate its transcript and summary.',
+  interfaceLangLabel: 'Site language',
+  studioTitle: 'Voice studio',
+  studioSubtitle: 'Record with your mic or upload an audio file in any language.',
+  summaryStyles: {
+    concise: 'Short summary',
+    detailed: 'Detailed summary',
+    action: 'Action plan',
+    email: 'Email draft',
+  },
+  spokenLangLabel: 'Audio:',
+  summaryLangLabel: 'Summary:',
+  langAuto: 'Auto',
+  langSameAsAudio: 'Same language',
+  statusRecording: 'Recording in progress',
+  statusPaused: 'Recording paused',
+  statusReady: 'Ready to record',
+  stageSending: 'Uploading audio…',
+  stageProcessing: 'Transcribing and summarizing…',
+  stageSaving: 'Saving note…',
+  analyzing: 'Processing…',
+  cancel: 'Cancel',
+  finishAndSummarize: 'Finish & summarize',
+  importTitle: 'Import a voice memo or audio file',
+  importHint: 'MP3, M4A, WAV, WebM, OGG up to 25 MB',
+  chooseFile: 'Choose file',
+  errFileTooLarge: 'Audio file exceeds 25 MB. Please choose a smaller file.',
+  errEmptyRecording: 'Recording is empty. Please try again.',
+  errMicDenied: 'Microphone access denied. Allow mic permission or upload an audio file.',
+  errMicUnavailable: 'Unable to access the microphone on this device.',
+  errNoMediaRecorder: 'Your browser does not support mic recording. Upload an audio file instead.',
+  errTranscribeFailed: 'Audio transcription failed.',
+  backNotes: 'Notes',
+  exportBtn: 'Export',
+  confirmDelete: 'Confirm',
+  wordsLabel: 'words',
+  tabSummary: 'Auto summary',
+  tabTranscript: 'Full transcript',
+  regenerate: 'Regenerate',
+  copy: 'Copy',
+  copied: 'Copied',
+  noSummary: 'No summary available.',
+  keyPointsTitle: 'Key points',
+  actionItemsTitle: 'Action items',
+  transcriptSubtitle: 'Accurate transcription of your voice recording.',
+  edit: 'Edit',
+  save: 'Save',
+  saveAndSummarize: 'Save & summarize',
+  targetSummaryLang: 'Summary language:',
+  syncTitle: 'Sync & Language',
+  syncSubtitle: 'Access your notes across phone and computer, and set the site language.',
+  signOut: 'Sign out',
+  cloudActive: 'Cloud sync active',
+  syncedNotesSingular: 'synced note',
+  syncedNotesPlural: 'synced notes',
+  localUnsyncedSingular: 'unsynced local note',
+  localUnsyncedPlural: 'unsynced local notes',
+  importCloudHint: 'Transfer them to your account to access them on all devices.',
+  importToCloud: 'Import to cloud',
+  migratedDone: 'Your local notes have been transferred to your cloud account.',
+  connectGoogleTitle: 'Connect your Google account',
+  connectGoogleDescPrefix: 'Your notes are currently saved on this device only (',
+  connectGoogleDescLocalSingular: 'local note',
+  connectGoogleDescLocalPlural: 'local notes',
+  connectGoogleDescSuffix: '). Sign in to sync across phone and desktop.',
+  featurePhone: 'Dictate on the go from your phone',
+  featureDesktop: 'Review and export on your computer',
+  continueGoogle: 'Continue with Google',
+};
+
+const ES: Translations = {
+  pageTitle: 'Sonote — Transcripción de voz y resumen automático',
+  locale: 'es-ES',
+  navNotes: 'Mis notas',
+  navStudio: 'Estudio vocal',
+  navSyncCloud: 'Cuenta nube',
+  navSync: 'Sincronizar',
+  newNoteBtn: 'Nueva nota',
+  recordBtnShort: 'Grabar',
+  mobileTabNotes: 'Notas',
+  mobileTabRecord: 'Grabar',
+  mobileTabAccount: 'Cuenta',
+  mobileTabSync: 'Sync',
+  syncErrorPrefix: 'Error de sincronización:',
+  emptyDesktopTitle: 'Ninguna nota seleccionada',
+  emptyDesktopDesc: 'Elige una nota de la lista o abre el estudio vocal para grabar una nueva.',
+  openStudioBtn: 'Abrir estudio vocal',
+  searchPlaceholder: 'Buscar notas o palabras clave…',
+  filterAll: 'Todas',
+  filterFavorites: 'Favoritas',
+  categories: { reunion: 'Reunión', idee: 'Idea', tache: 'Tareas', perso: 'Personal', autre: 'Otro' },
+  emptyListMatchTitle: 'Sin resultados',
+  emptyListMatchDesc: 'Cambia tu búsqueda o restablece el filtro.',
+  emptyListTitle: 'Sin notas de voz todavía',
+  emptyListDesc: 'Graba tu primera nota de voz para obtener la transcripción y su resumen.',
+  interfaceLangLabel: 'Idioma del sitio',
+  studioTitle: 'Estudio vocal',
+  studioSubtitle: 'Graba con el micrófono o importa un archivo de audio en cualquier idioma.',
+  summaryStyles: {
+    concise: 'Resumen corto',
+    detailed: 'Resumen detallado',
+    action: 'Plan de acción',
+    email: 'Borrador de correo',
+  },
+  spokenLangLabel: 'Audio:',
+  summaryLangLabel: 'Resumen:',
+  langAuto: 'Auto',
+  langSameAsAudio: 'Mismo idioma',
+  statusRecording: 'Grabación en curso',
+  statusPaused: 'Grabación en pausa',
+  statusReady: 'Listo para grabar',
+  stageSending: 'Enviando audio…',
+  stageProcessing: 'Transcribiendo y resumiendo…',
+  stageSaving: 'Guardando nota…',
+  analyzing: 'Procesando…',
+  cancel: 'Cancelar',
+  finishAndSummarize: 'Finalizar y resumir',
+  importTitle: 'Importar nota de voz o archivo de audio',
+  importHint: 'MP3, M4A, WAV, WebM, OGG hasta 25 MB',
+  chooseFile: 'Elegir archivo',
+  errFileTooLarge: 'El archivo supera los 25 MB. Elige un archivo más ligero.',
+  errEmptyRecording: 'La grabación está vacía. Inténtalo de nuevo.',
+  errMicDenied: 'Acceso al micrófono denegado. Permite el micrófono o importa un archivo.',
+  errMicUnavailable: 'No se pudo acceder al micrófono en este dispositivo.',
+  errNoMediaRecorder: 'Tu navegador no admite grabación de micrófono. Sube un archivo de audio.',
+  errTranscribeFailed: 'Error en la transcripción de audio.',
+  backNotes: 'Notas',
+  exportBtn: 'Exportar',
+  confirmDelete: 'Confirmar',
+  wordsLabel: 'palabras',
+  tabSummary: 'Resumen automático',
+  tabTranscript: 'Transcripción completa',
+  regenerate: 'Regenerar',
+  copy: 'Copiar',
+  copied: 'Copiado',
+  noSummary: 'No hay resumen disponible.',
+  keyPointsTitle: 'Puntos clave',
+  actionItemsTitle: 'Acciones pendientes',
+  transcriptSubtitle: 'Transcripción fiel de tu grabación de voz.',
+  edit: 'Editar',
+  save: 'Guardar',
+  saveAndSummarize: 'Guardar y resumir',
+  targetSummaryLang: 'Idioma del resumen:',
+  syncTitle: 'Sincronización e Idioma',
+  syncSubtitle: 'Accede a tus notas desde teléfono u ordenador y elige el idioma del sitio.',
+  signOut: 'Cerrar sesión',
+  cloudActive: 'Sincronización en la nube activa',
+  syncedNotesSingular: 'nota sincronizada',
+  syncedNotesPlural: 'notas sincronizadas',
+  localUnsyncedSingular: 'nota local sin sincronizar',
+  localUnsyncedPlural: 'notas locales sin sincronizar',
+  importCloudHint: 'Transfiérelas a tu cuenta para acceder desde todos tus dispositivos.',
+  importToCloud: 'Importar a la nube',
+  migratedDone: 'Tus notas locales se han transferido a tu cuenta en la nube.',
+  connectGoogleTitle: 'Conecta tu cuenta de Google',
+  connectGoogleDescPrefix: 'Tus notas están guardadas solo en este dispositivo (',
+  connectGoogleDescLocalSingular: 'nota local',
+  connectGoogleDescLocalPlural: 'notas locales',
+  connectGoogleDescSuffix: '). Inicia sesión para sincronizarlas entre móvil y ordenador.',
+  featurePhone: 'Dicta sobre la marcha desde tu teléfono',
+  featureDesktop: 'Revisa y exporta en tu ordenador',
+  continueGoogle: 'Continuar con Google',
+};
+
+const DE: Translations = {
+  pageTitle: 'Sonote — Sprachtranskription & Zusammenfassung',
+  locale: 'de-DE',
+  navNotes: 'Meine Notizen',
+  navStudio: 'Sprachstudio',
+  navSyncCloud: 'Cloud-Konto',
+  navSync: 'Synchronisieren',
+  newNoteBtn: 'Neue Notiz',
+  recordBtnShort: 'Aufnehmen',
+  mobileTabNotes: 'Notizen',
+  mobileTabRecord: 'Aufnahme',
+  mobileTabAccount: 'Konto',
+  mobileTabSync: 'Sync',
+  syncErrorPrefix: 'Synchronisationsfehler:',
+  emptyDesktopTitle: 'Keine Notiz ausgewählt',
+  emptyDesktopDesc: 'Wählen Sie eine Notiz aus oder starten Sie eine neue Aufnahme.',
+  openStudioBtn: 'Sprachstudio öffnen',
+  searchPlaceholder: 'Notizen oder Stichwörter suchen…',
+  filterAll: 'Alle',
+  filterFavorites: 'Favoriten',
+  categories: { reunion: 'Meeting', idee: 'Idee', tache: 'Aufgaben', perso: 'Privat', autre: 'Sonstiges' },
+  emptyListMatchTitle: 'Keine passenden Notizen',
+  emptyListMatchDesc: 'Passen Sie Ihre Suche an oder setzen Sie den Filter zurück.',
+  emptyListTitle: 'Noch keine Sprachnotizen',
+  emptyListDesc: 'Nehmen Sie Ihre erste Sprachnotiz auf, um Text und Zusammenfassung zu erhalten.',
+  interfaceLangLabel: 'Website-Sprache',
+  studioTitle: 'Sprachstudio',
+  studioSubtitle: 'Nehmen Sie per Mikrofon auf oder laden Sie eine Audiodatei in beliebiger Sprache hoch.',
+  summaryStyles: {
+    concise: 'Kurze Zusammenfassung',
+    detailed: 'Ausführlich',
+    action: 'Aktionsplan',
+    email: 'E-Mail-Entwurf',
+  },
+  spokenLangLabel: 'Audio:',
+  summaryLangLabel: 'Zusammenfassung:',
+  langAuto: 'Auto',
+  langSameAsAudio: 'Gleiche Sprache',
+  statusRecording: 'Aufnahme läuft',
+  statusPaused: 'Aufnahme pausiert',
+  statusReady: 'Aufnahmebereit',
+  stageSending: 'Audio wird gesendet…',
+  stageProcessing: 'Transkription & Zusammenfassung…',
+  stageSaving: 'Notiz wird gespeichert…',
+  analyzing: 'Wird verarbeitet…',
+  cancel: 'Abbrechen',
+  finishAndSummarize: 'Beenden & zusammenfassen',
+  importTitle: 'Sprachnotiz oder Audiodatei importieren',
+  importHint: 'MP3, M4A, WAV, WebM, OGG bis zu 25 MB',
+  chooseFile: 'Datei wählen',
+  errFileTooLarge: 'Audiodatei überschreitet 25 MB. Bitte wählen Sie eine kleinere Datei.',
+  errEmptyRecording: 'Die Aufnahme ist leer. Bitte versuchen Sie es erneut.',
+  errMicDenied: 'Mikrofonzugriff verweigert. Erlauben Sie das Mikrofon oder laden Sie eine Datei hoch.',
+  errMicUnavailable: 'Kein Zugriff auf das Mikrofon auf diesem Gerät.',
+  errNoMediaRecorder: 'Ihr Browser unterstützt keine Mikrofonaufnahme. Laden Sie stattdessen eine Audiodatei hoch.',
+  errTranscribeFailed: 'Audiotranskription fehlgeschlagen.',
+  backNotes: 'Notizen',
+  exportBtn: 'Exportieren',
+  confirmDelete: 'Bestätigen',
+  wordsLabel: 'Wörter',
+  tabSummary: 'Automatische Zusammenfassung',
+  tabTranscript: 'Vollständiges Transkript',
+  regenerate: 'Neu generieren',
+  copy: 'Kopieren',
+  copied: 'Kopiert',
+  noSummary: 'Keine Zusammenfassung verfügbar.',
+  keyPointsTitle: 'Kernpunkte',
+  actionItemsTitle: 'Aufgaben',
+  transcriptSubtitle: 'Genaue Transkription Ihrer Sprachaufnahme.',
+  edit: 'Bearbeiten',
+  save: 'Speichern',
+  saveAndSummarize: 'Speichern & zusammenfassen',
+  targetSummaryLang: 'Sprache der Zusammenfassung:',
+  syncTitle: 'Synchronisation & Sprache',
+  syncSubtitle: 'Greifen Sie auf Handy und Computer auf Ihre Notizen zu und wählen Sie die Sprache.',
+  signOut: 'Abmelden',
+  cloudActive: 'Cloud-Synchronisation aktiv',
+  syncedNotesSingular: 'synchronisierte Notiz',
+  syncedNotesPlural: 'synchronisierte Notizen',
+  localUnsyncedSingular: 'lokale Notiz nicht synchronisiert',
+  localUnsyncedPlural: 'lokale Notizen nicht synchronisiert',
+  importCloudHint: 'Übertragen Sie sie in Ihr Konto, um auf allen Geräten darauf zuzugreifen.',
+  importToCloud: 'In die Cloud importieren',
+  migratedDone: 'Ihre lokalen Notizen wurden in Ihr Cloud-Konto übertragen.',
+  connectGoogleTitle: 'Google-Konto verbinden',
+  connectGoogleDescPrefix: 'Ihre Notizen werden derzeit nur auf diesem Gerät gespeichert (',
+  connectGoogleDescLocalSingular: 'lokale Notiz',
+  connectGoogleDescLocalPlural: 'lokale Notizen',
+  connectGoogleDescSuffix: '). Melden Sie sich an, um Handy und Computer zu synchronisieren.',
+  featurePhone: 'Unterwegs vom Smartphone diktieren',
+  featureDesktop: 'Am Computer prüfen und exportieren',
+  continueGoogle: 'Mit Google fortfahren',
+};
+
+const IT: Translations = {
+  pageTitle: 'Sonote — Trascrizione vocale e riassunto automatico',
+  locale: 'it-IT',
+  navNotes: 'Le mie note',
+  navStudio: 'Studio vocale',
+  navSyncCloud: 'Account cloud',
+  navSync: 'Sincronizza',
+  newNoteBtn: 'Nuova nota',
+  recordBtnShort: 'Registra',
+  mobileTabNotes: 'Note',
+  mobileTabRecord: 'Registra',
+  mobileTabAccount: 'Account',
+  mobileTabSync: 'Sync',
+  syncErrorPrefix: 'Errore di sincronizzazione:',
+  emptyDesktopTitle: 'Nessuna nota selezionata',
+  emptyDesktopDesc: 'Scegli una nota dalla lista o apri lo studio vocale per registrarne una nuova.',
+  openStudioBtn: 'Apri studio vocale',
+  searchPlaceholder: 'Cerca note o parole chiave…',
+  filterAll: 'Tutte',
+  filterFavorites: 'Preferite',
+  categories: { reunion: 'Riunione', idee: 'Idea', tache: 'Attività', perso: 'Personale', autre: 'Altro' },
+  emptyListMatchTitle: 'Nessuna nota trovata',
+  emptyListMatchDesc: 'Modifica la ricerca o reimposta il filtro.',
+  emptyListTitle: 'Nessuna nota vocale',
+  emptyListDesc: 'Registra la tua prima nota vocale per ottenere trascrizione e riassunto.',
+  interfaceLangLabel: 'Lingua del sito',
+  studioTitle: 'Studio vocale',
+  studioSubtitle: 'Registra con il microfono o importa un file audio in qualsiasi lingua.',
+  summaryStyles: {
+    concise: 'Sintesi breve',
+    detailed: 'Riassunto dettagliato',
+    action: 'Piano d’azione',
+    email: 'Bozza e-mail',
+  },
+  spokenLangLabel: 'Audio:',
+  summaryLangLabel: 'Riassunto:',
+  langAuto: 'Auto',
+  langSameAsAudio: 'Stessa lingua',
+  statusRecording: 'Registrazione in corso',
+  statusPaused: 'Registrazione in pausa',
+  statusReady: 'Pronto a registrare',
+  stageSending: 'Invio dell’audio…',
+  stageProcessing: 'Trascrizione e riassunto…',
+  stageSaving: 'Salvataggio nota…',
+  analyzing: 'Elaborazione…',
+  cancel: 'Annulla',
+  finishAndSummarize: 'Termina e riassumi',
+  importTitle: 'Importa una nota vocale o un file audio',
+  importHint: 'MP3, M4A, WAV, WebM, OGG fino a 25 MB',
+  chooseFile: 'Scegli file',
+  errFileTooLarge: 'Il file audio supera i 25 MB. Scegli un file più leggero.',
+  errEmptyRecording: 'La registrazione è vuota. Riprova.',
+  errMicDenied: 'Accesso al microfono negato. Consenti il microfono o importa un file.',
+  errMicUnavailable: 'Impossibile accedere al microfono su questo dispositivo.',
+  errNoMediaRecorder: 'Il browser non supporta la registrazione microfono. Carica un file audio.',
+  errTranscribeFailed: 'Trascrizione audio non riuscita.',
+  backNotes: 'Note',
+  exportBtn: 'Esporta',
+  confirmDelete: 'Conferma',
+  wordsLabel: 'parole',
+  tabSummary: 'Riassunto automatico',
+  tabTranscript: 'Trascrizione completa',
+  regenerate: 'Rigenera',
+  copy: 'Copia',
+  copied: 'Copiato',
+  noSummary: 'Nessun riassunto disponibile.',
+  keyPointsTitle: 'Punti chiave',
+  actionItemsTitle: 'Azioni da seguire',
+  transcriptSubtitle: 'Trascrizione fedele della tua registrazione vocale.',
+  edit: 'Modifica',
+  save: 'Salva',
+  saveAndSummarize: 'Salva e riassumi',
+  targetSummaryLang: 'Lingua del riassunto:',
+  syncTitle: 'Sincronizzazione e Lingua',
+  syncSubtitle: 'Accedi alle tue note da telefono o computer e scegli la lingua del sito.',
+  signOut: 'Esci',
+  cloudActive: 'Sincronizzazione cloud attiva',
+  syncedNotesSingular: 'nota sincronizzata',
+  syncedNotesPlural: 'note sincronizzate',
+  localUnsyncedSingular: 'nota locale non sincronizzata',
+  localUnsyncedPlural: 'note locali non sincronizzate',
+  importCloudHint: 'Trasferiscile sul tuo account per accedervi da tutti i dispositivi.',
+  importToCloud: 'Importa nel cloud',
+  migratedDone: 'Le note locali sono state trasferite sul tuo account cloud.',
+  connectGoogleTitle: 'Collega il tuo account Google',
+  connectGoogleDescPrefix: 'Le note sono salvate solo su questo dispositivo (',
+  connectGoogleDescLocalSingular: 'nota locale',
+  connectGoogleDescLocalPlural: 'note locali',
+  connectGoogleDescSuffix: '). Accedi per sincronizzare telefono e computer.',
+  featurePhone: 'Detta in movimento dal tuo telefono',
+  featureDesktop: 'Rileggi ed esporta dal tuo computer',
+  continueGoogle: 'Continua con Google',
+};
+
+const PT: Translations = {
+  pageTitle: 'Sonote — Transcrição de voz e resumo automático',
+  locale: 'pt-PT',
+  navNotes: 'Minhas notas',
+  navStudio: 'Estúdio de voz',
+  navSyncCloud: 'Conta na nuvem',
+  navSync: 'Sincronizar',
+  newNoteBtn: 'Nova nota',
+  recordBtnShort: 'Gravar',
+  mobileTabNotes: 'Notas',
+  mobileTabRecord: 'Gravar',
+  mobileTabAccount: 'Conta',
+  mobileTabSync: 'Sync',
+  syncErrorPrefix: 'Erro de sincronização:',
+  emptyDesktopTitle: 'Nenhuma nota selecionada',
+  emptyDesktopDesc: 'Escolha uma nota da lista ou abra o estúdio de voz para gravar uma nova.',
+  openStudioBtn: 'Abrir estúdio de voz',
+  searchPlaceholder: 'Pesquisar notas ou palavras-chave…',
+  filterAll: 'Todas',
+  filterFavorites: 'Favoritas',
+  categories: { reunion: 'Reunião', idee: 'Ideia', tache: 'Tarefas', perso: 'Pessoal', autre: 'Outro' },
+  emptyListMatchTitle: 'Nenhuma nota encontrada',
+  emptyListMatchDesc: 'Altere sua pesquisa ou redefina o filtro.',
+  emptyListTitle: 'Nenhuma nota de voz ainda',
+  emptyListDesc: 'Grave sua primeira nota de voz para gerar a transcrição e o resumo.',
+  interfaceLangLabel: 'Idioma do site',
+  studioTitle: 'Estúdio de voz',
+  studioSubtitle: 'Grave com o microfone ou importe um arquivo de áudio em qualquer idioma.',
+  summaryStyles: {
+    concise: 'Resumo curto',
+    detailed: 'Resumo detalhado',
+    action: 'Plano de ação',
+    email: 'Rascunho de e-mail',
+  },
+  spokenLangLabel: 'Áudio:',
+  summaryLangLabel: 'Resumo:',
+  langAuto: 'Auto',
+  langSameAsAudio: 'Mesmo idioma',
+  statusRecording: 'Gravação em andamento',
+  statusPaused: 'Gravação em pausa',
+  statusReady: 'Pronto para gravar',
+  stageSending: 'Enviando áudio…',
+  stageProcessing: 'Transcrevendo e resumindo…',
+  stageSaving: 'Salvando nota…',
+  analyzing: 'Processando…',
+  cancel: 'Cancelar',
+  finishAndSummarize: 'Concluir e resumir',
+  importTitle: 'Importar memorando de voz ou arquivo de áudio',
+  importHint: 'MP3, M4A, WAV, WebM, OGG até 25 MB',
+  chooseFile: 'Escolher arquivo',
+  errFileTooLarge: 'O arquivo de áudio excede 25 MB. Escolha um arquivo menor.',
+  errEmptyRecording: 'A gravação está vazia. Tente novamente.',
+  errMicDenied: 'Acesso ao microfone negado. Permita o microfone ou envie um arquivo.',
+  errMicUnavailable: 'Não foi possível acessar o microfone neste dispositivo.',
+  errNoMediaRecorder: 'Seu navegador não suporta gravação de microfone. Envie um arquivo de áudio.',
+  errTranscribeFailed: 'Falha na transcrição de áudio.',
+  backNotes: 'Notas',
+  exportBtn: 'Exportar',
+  confirmDelete: 'Confirmar',
+  wordsLabel: 'palavras',
+  tabSummary: 'Resumo automático',
+  tabTranscript: 'Transcrição completa',
+  regenerate: 'Regenerar',
+  copy: 'Copiar',
+  copied: 'Copiado',
+  noSummary: 'Nenhum resumo disponível.',
+  keyPointsTitle: 'Pontos-chave',
+  actionItemsTitle: 'Ações a seguir',
+  transcriptSubtitle: 'Transcrição fiel da sua gravação de voz.',
+  edit: 'Editar',
+  save: 'Salvar',
+  saveAndSummarize: 'Salvar e resumir',
+  targetSummaryLang: 'Idioma do resumo:',
+  syncTitle: 'Sincronização e Idioma',
+  syncSubtitle: 'Acesse suas notas no celular e computador e escolha o idioma do site.',
+  signOut: 'Sair',
+  cloudActive: 'Sincronização na nuvem ativa',
+  syncedNotesSingular: 'nota sincronizada',
+  syncedNotesPlural: 'notas sincronizadas',
+  localUnsyncedSingular: 'nota local não sincronizada',
+  localUnsyncedPlural: 'notas locais não sincronizadas',
+  importCloudHint: 'Transfira para sua conta para acessar de todos os dispositivos.',
+  importToCloud: 'Importar para a nuvem',
+  migratedDone: 'Suas notas locais foram transferidas para sua conta na nuvem.',
+  connectGoogleTitle: 'Conecte sua conta Google',
+  connectGoogleDescPrefix: 'Suas notas estão salvas apenas neste dispositivo (',
+  connectGoogleDescLocalSingular: 'nota local',
+  connectGoogleDescLocalPlural: 'notas locais',
+  connectGoogleDescSuffix: '). Entre para sincronizar entre celular e computador.',
+  featurePhone: 'Dite em movimento pelo seu celular',
+  featureDesktop: 'Revise e exporte no seu computador',
+  continueGoogle: 'Continuar com Google',
+};
+
+const AR: Translations = {
+  pageTitle: 'Sonote — تفريغ صوتي وملخص تلقائي',
+  locale: 'ar-SA',
+  navNotes: 'ملاحظاتي',
+  navStudio: 'الاستوديو الصوتي',
+  navSyncCloud: 'الحساب السحابي',
+  navSync: 'مزامنة',
+  newNoteBtn: 'ملاحظة جديدة',
+  recordBtnShort: 'تسجيل',
+  mobileTabNotes: 'الملاحظات',
+  mobileTabRecord: 'تسجيل',
+  mobileTabAccount: 'الحساب',
+  mobileTabSync: 'مزامنة',
+  syncErrorPrefix: 'خطأ في المزامنة:',
+  emptyDesktopTitle: 'لم يتم اختيار ملاحظة',
+  emptyDesktopDesc: 'اختر ملاحظة من القائمة أو افتح الاستوديو الصوتي لتسجيل ملاحظة جديدة.',
+  openStudioBtn: 'فتح الاستوديو الصوتي',
+  searchPlaceholder: 'ابحث في الملاحظات…',
+  filterAll: 'الكل',
+  filterFavorites: 'المفضلة',
+  categories: { reunion: 'اجتماع', idee: 'فكرة', tache: 'مهام', perso: 'شخصي', autre: 'أخرى' },
+  emptyListMatchTitle: 'لا توجد ملاحظات مطابقة',
+  emptyListMatchDesc: 'عدّل البحث أو أعد ضبط الفلتر.',
+  emptyListTitle: 'لا توجد ملاحظات صوتية بعد',
+  emptyListDesc: 'سجّل أول ملاحظة صوتية للحصول على النص الكامل والملخص التلقائي.',
+  interfaceLangLabel: 'لغة الموقع',
+  studioTitle: 'الاستوديو الصوتي',
+  studioSubtitle: 'سجّل صوتك عبر الميكروفون أو استورد ملفاً صوتياً بأي لغة.',
+  summaryStyles: {
+    concise: 'ملخص قصير',
+    detailed: 'ملخص مفصل',
+    action: 'خطة عمل',
+    email: 'مسودة بريد',
+  },
+  spokenLangLabel: 'الصوت:',
+  summaryLangLabel: 'الملخص:',
+  langAuto: 'تلقائي',
+  langSameAsAudio: 'نفس اللغة',
+  statusRecording: 'جارٍ التسجيل',
+  statusPaused: 'التسجيل متوقف مؤقتاً',
+  statusReady: 'جاهز للتسجيل',
+  stageSending: 'جارٍ إرسال التسجيل…',
+  stageProcessing: 'جارٍ التفريغ والتلخيص…',
+  stageSaving: 'جارٍ حفظ الملاحظة…',
+  analyzing: 'جارٍ التحليل…',
+  cancel: 'إلغاء',
+  finishAndSummarize: 'إنهاء وتلخيص',
+  importTitle: 'استيراد مذكرة صوتية أو ملف صوتي',
+  importHint: 'MP3, M4A, WAV, WebM, OGG حتى 25 ميجابايت',
+  chooseFile: 'اختر ملفاً',
+  errFileTooLarge: 'حجم الملف يتجاوز 25 ميجابايت. اختر ملفاً أصغر.',
+  errEmptyRecording: 'التسجيل فارغ. يرجى المحاولة مرة أخرى.',
+  errMicDenied: 'تم رفض إذن الميكروفون. اسمح بالوصول أو استورد ملفاً صوتياً.',
+  errMicUnavailable: 'تعذر الوصول إلى الميكروفون على هذا الجهاز.',
+  errNoMediaRecorder: 'متصفحك لا يدعم تسجيل الميكروفون. يمكنك استيراد ملف صوتي بدلاً من ذلك.',
+  errTranscribeFailed: 'فشل تفريغ الصوت.',
+  backNotes: 'الملاحظات',
+  exportBtn: 'تصدير',
+  confirmDelete: 'تأكيد',
+  wordsLabel: 'كلمة',
+  tabSummary: 'الملخص التلقائي',
+  tabTranscript: 'النص الكامل',
+  regenerate: 'إعادة التوليد',
+  copy: 'نسخ',
+  copied: 'تم النسخ',
+  noSummary: 'لا يوجد ملخص متاح.',
+  keyPointsTitle: 'النقاط الرئيسية',
+  actionItemsTitle: 'المهام المطلوبة',
+  transcriptSubtitle: 'تفريغ دقيق لتسجيلك الصوتي.',
+  edit: 'تعديل',
+  save: 'حفظ',
+  saveAndSummarize: 'حفظ وتلخيص',
+  targetSummaryLang: 'لغة الملخص:',
+  syncTitle: 'المزامنة واللغة',
+  syncSubtitle: 'الوصول إلى ملاحظاتك من الهاتف والكمبيوتر واختيار لغة الموقع.',
+  signOut: 'تسجيل الخروج',
+  cloudActive: 'المزامنة السحابية مفعّلة',
+  syncedNotesSingular: 'ملاحظة متزامنة',
+  syncedNotesPlural: 'ملاحظات متزامنة',
+  localUnsyncedSingular: 'ملاحظة محلية غير متزامنة',
+  localUnsyncedPlural: 'ملاحظات محلية غير متزامنة',
+  importCloudHint: 'انقلها إلى حسابك للوصول إليها من جميع أجهزتك.',
+  importToCloud: 'استيراد إلى السحابة',
+  migratedDone: 'تم نقل ملاحظاتك المحلية إلى حسابك السحابي بنجاح.',
+  connectGoogleTitle: 'اربط حساب Google الخاص بك',
+  connectGoogleDescPrefix: 'ملاحظاتك محفوظة حالياً على هذا الجهاز فقط (',
+  connectGoogleDescLocalSingular: 'ملاحظة محلية',
+  connectGoogleDescLocalPlural: 'ملاحظات محلية',
+  connectGoogleDescSuffix: '). سجّل الدخول للمزامنة بين الهاتف والكمبيوتر.',
+  featurePhone: 'سجّل ملاحظاتك أثناء التنقل من هاتفك',
+  featureDesktop: 'راجع وصدّر ملاحظاتك من الكمبيوتر',
+  continueGoogle: 'المتابعة عبر Google',
+};
+
+export const TRANSLATIONS: Record<UiLang, Translations> = {
+  fr: FR,
+  en: EN,
+  es: ES,
+  de: DE,
+  it: IT,
+  pt: PT,
+  ar: AR,
+};

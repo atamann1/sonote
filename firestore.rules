@@ -1,0 +1,119 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidKeyPoints(listVal) {
+      return listVal is list
+        && listVal.size() <= 20
+        && (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 500));
+    }
+
+    function isValidActionItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'text', 'done'])
+        && item.keys().hasOnly(['id', 'text', 'done'])
+        && item.id is string && item.id.size() >= 1 && item.id.size() <= 64
+        && item.text is string && item.text.size() >= 1 && item.text.size() <= 500
+        && item.done is bool;
+    }
+
+    function isValidActionItems(listVal) {
+      return listVal is list
+        && listVal.size() <= 30
+        && (listVal.size() == 0 || isValidActionItem(listVal[0]));
+    }
+
+    function isValidNote(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'transcript', 'summary', 'summaryStyle',
+          'keyPoints', 'actionItems', 'category', 'language',
+          'durationSec', 'wordCount', 'isFavorite', 'sourceType',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'transcript', 'summary', 'summaryStyle',
+          'keyPoints', 'actionItems', 'category', 'language',
+          'durationSec', 'wordCount', 'isFavorite', 'sourceType',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.transcript is string && data.transcript.size() >= 1 && data.transcript.size() <= 100000
+        && data.summary is string && data.summary.size() <= 12000
+        && data.summaryStyle in ['concise', 'detailed', 'action', 'email']
+        && isValidKeyPoints(data.keyPoints)
+        && isValidActionItems(data.actionItems)
+        && data.category in ['reunion', 'idee', 'tache', 'perso', 'autre']
+        && data.language is string && data.language.size() >= 1 && data.language.size() <= 40
+        && (data.durationSec is int || data.durationSec is float) && data.durationSec >= 0 && data.durationSec <= 86400
+        && data.wordCount is int && data.wordCount >= 0 && data.wordCount <= 50000
+        && data.isFavorite is bool
+        && data.sourceType in ['recording', 'upload']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /notes/{noteId} {
+      allow get: if isVerifiedUser()
+        && isValidId(noteId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(noteId)
+        && isValidNote(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(noteId)
+        && existing().ownerId == request.auth.uid
+        && isValidNote(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().durationSec == existing().durationSec
+        && incoming().sourceType == existing().sourceType
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'transcript', 'summary', 'summaryStyle',
+            'keyPoints', 'actionItems', 'category', 'language',
+            'wordCount', 'isFavorite', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(noteId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "Note": {
+      "title": "Voice Note",
+      "description": "A recorded or uploaded voice note with full transcription, automatic summary, key points, and action items.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the note owner."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Editable title of the voice note."
+        },
+        "transcript": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100000,
+          "description": "Full text transcription of the voice note."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 12000,
+          "description": "AI-generated structured summary of the voice note."
+        },
+        "summaryStyle": {
+          "type": "string",
+          "enum": ["concise", "detailed", "action", "email"],
+          "description": "Formatting style used for the automatic summary."
+        },
+        "keyPoints": {
+          "type": "array",
+          "description": "Bounded list (max 20) of concise key takeaway strings."
+        },
+        "actionItems": {
+          "type": "array",
+          "description": "Bounded list (max 30) of extracted action items ({ id, text, done })."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["reunion", "idee", "tache", "perso", "autre"],
+          "description": "Note category classification."
+        },
+        "language": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Detected or selected language label."
+        },
+        "durationSec": {
+          "type": "number",
+          "description": "Duration of the audio note in seconds."
+        },
+        "wordCount": {
+          "type": "integer",
+          "description": "Total word count of the transcript."
+        },
+        "isFavorite": {
+          "type": "boolean",
+          "description": "Whether the user pinned or favorited this note."
+        },
+        "sourceType": {
+          "type": "string",
+          "enum": ["recording", "upload"],
+          "description": "Origin of the audio (live microphone recording or uploaded audio file)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the note was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest update."
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "transcript",
+        "summary",
+        "summaryStyle",
+        "keyPoints",
+        "actionItems",
+        "category",
+        "language",
+        "durationSec",
+        "wordCount",
+        "isFavorite",
+        "sourceType",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/notes/{noteId}": {
+      "schema": {
+        "$ref": "#/entities/Note"
+      },
+      "description": "User-owned voice notes containing transcripts and automatic summaries."
+    }
+  }
+}
