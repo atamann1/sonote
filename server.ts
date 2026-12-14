@@ -7,16 +7,25 @@ import { fileURLToPath } from 'url';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import {
   countWords,
+  parseStructuredTranscriptOutput,
   sanitizeActionItems,
   sanitizeCategory,
+  sanitizeDuration,
   sanitizeKeyPoints,
   sanitizeLanguage,
+  sanitizeNoteId,
   sanitizeSummary,
   sanitizeSummaryStyle,
   sanitizeTitle,
   sanitizeTranscript,
+  sanitizeTranscriptSegments,
 } from './src/lib/validation.ts';
-import type { SummaryStyle, TranscribeAndSummarizeResponse } from './src/types/note.ts';
+import type {
+  AskNotesResponse,
+  SharedNoteRecord,
+  SummaryStyle,
+  TranscribeAndSummarizeResponse,
+} from './src/types/note.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -147,6 +156,10 @@ function buildSummaryStylePrompt(style: SummaryStyle): string {
       return 'Rédige un résumé orienté exécution : synthèse brève suivie des décisions prises, priorités et prochaines étapes concrètes.';
     case 'email':
       return 'Rédige le résumé sous forme d’un brouillon d’e-mail professionnel prêt à envoyer (Objet clair en première ligne, salutation, synthèse structurée, prochaines étapes et formule de politesse).';
+    case 'social':
+      return 'Transforme cette note vocale en un post / mini-thread percutant prêt à publier sur X (Twitter) ou LinkedIn : commence par une accroche forte en 1 phrase, puis 3 à 4 points courts aérés et une question finale engageante. Pas de hashtags excessifs.';
+    case 'study':
+      return 'Transforme cette note vocale en une fiche de révision claire : notion centrale en 2 phrases, définitions ou concepts clés structurés, puis 2 questions d’auto-évaluation avec leur réponse courte.';
     case 'concise':
     default:
       return 'Rédige un résumé exécutif concis, fluide et percutant en 3 à 5 phrases maximum.';
@@ -157,6 +170,7 @@ async function generateStructuredSummary(
   transcript: string,
   summaryStyle: SummaryStyle,
   targetLanguage: string,
+  durationSec = 0,
 ): Promise<Omit<TranscribeAndSummarizeResponse, 'transcript' | 'wordCount'>> {
   const langInstruction =
     targetLanguage && targetLanguage !== 'auto'
@@ -164,6 +178,7 @@ async function generateStructuredSummary(
       : 'Rédige le titre, le résumé, les points clés et les tâches dans la même langue que la transcription (par défaut en français si la langue est ambiguë).';
 
   const styleInstruction = buildSummaryStylePrompt(summaryStyle);
+  const safeDuration = Math.max(1, Math.round(durationSec || 15));
 
   const response = await withRetry(() =>
     ai.models.generateContent({
@@ -173,14 +188,14 @@ async function generateStructuredSummary(
           role: 'user',
           parts: [
             {
-              text: `Analyse la transcription de note vocale ci-dessous et produis un JSON structuré.\n\nTranscription :\n"""\n${transcript}\n"""`,
+              text: `Analyse la transcription de note vocale ci-dessous (durée totale : ${safeDuration} secondes) et produis un JSON structuré.\n\nTranscription :\n"""\n${transcript}\n"""`,
             },
           ],
         },
       ],
       config: {
         thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
-        systemInstruction: `Tu es un assistant éditorial expert en synthèse de notes vocales. ${langInstruction} ${styleInstruction} Catégories autorisées : "reunion", "idee", "tache", "perso", "autre". Extrais 2 à 6 points clés factuels et toutes les actions concrètes à réaliser (liste vide si aucune action explicite). Sois fidèle au contenu audio sans inventer d'informations.`,
+        systemInstruction: `Tu es un assistant éditorial expert en synthèse de notes vocales. ${langInstruction} ${styleInstruction} Catégories autorisées : "reunion", "idee", "tache", "perso", "autre". Extrais 2 à 6 points clés factuels et toutes les actions concrètes à réaliser (liste vide si aucune action explicite). Découpe également la transcription fidèlement en 1 à 12 segments chronologiques ("segments") avec "speaker" (ex: "Intervenant 1", "Intervenant 2" si dialogue détecté, ou le prénom s'il est cité), "startSec" (entier croissant de 0 à ${Math.max(0, safeDuration - 1)} réparti proportionnellement à la longueur des phrases) et "text" (texte exact du passage). Sois fidèle au contenu audio sans inventer d'informations.`,
         responseMimeType: 'application/json',
         responseSchema: {
           type: Type.OBJECT,
@@ -212,8 +227,21 @@ async function generateStructuredSummary(
               type: Type.STRING,
               description: 'Nom lisible de la langue parlée (ex: Français, English, Español).',
             },
+            segments: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  speaker: { type: Type.STRING },
+                  startSec: { type: Type.INTEGER },
+                  text: { type: Type.STRING },
+                },
+                required: ['speaker', 'startSec', 'text'],
+              },
+              description: 'Découpage chronologique par intervenant et horodatage.',
+            },
           },
-          required: ['title', 'summary', 'keyPoints', 'actionItems', 'category', 'language'],
+          required: ['title', 'summary', 'keyPoints', 'actionItems', 'category', 'language', 'segments'],
         },
       },
     }),
@@ -230,6 +258,7 @@ async function generateStructuredSummary(
     actionItems: sanitizeActionItems(parsed.actionItems),
     category: sanitizeCategory(parsed.category),
     language: sanitizeLanguage(parsed.language),
+    segments: sanitizeTranscriptSegments(parsed.segments),
   };
 }
 
@@ -239,6 +268,98 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+
+  const DEMO_SCRIPTS: Record<string, { text: string; durationSec: number }> = {
+    fr: {
+      text: 'Salut ! Petit point rapide après notre appel produit. Lancement de la nouvelle version prévu jeudi matin. Marc finalise la page d’accueil demain, Léa prépare les visuels de démonstration pour mercredi, et moi je publie le thread d’annonce dès que tout est en ligne.',
+      durationSec: 14,
+    },
+    en: {
+      text: 'Hey team, quick recap after our product call. We are shipping the new release on Thursday morning. Mark is polishing the landing page tomorrow, Mia is exporting the demo clips by Wednesday, and I will publish the launch thread as soon as it goes live.',
+      durationSec: 14,
+    },
+    es: {
+      text: 'Hola equipo, resumen rápido tras la llamada de producto. Lanzamos la nueva versión el jueves por la mañana. Marcos termina la página de inicio mañana, Lucía prepara los clips de demostración para el miércoles y yo publico el hilo de lanzamiento en cuanto esté listo.',
+      durationSec: 14,
+    },
+    de: {
+      text: 'Hallo Team, kurzes Update nach unserem Produkt-Call. Der Launch der neuen Version ist für Donnerstagmorgen geplant. Lukas schließt morgen die Startseite ab, Hannah bereitet bis Mittwoch die Demo-Clips vor und ich veröffentliche den Launch-Thread direkt zum Start.',
+      durationSec: 14,
+    },
+  };
+
+  const demoAudioCache = new Map<
+    string,
+    { audioBase64: string | null; durationSec: number; fallbackTranscript: string }
+  >();
+
+  app.get('/api/demo-sample', async (req, res) => {
+    const rawLang = typeof req.query.lang === 'string' ? req.query.lang.slice(0, 2).toLowerCase() : 'fr';
+    const langKey = DEMO_SCRIPTS[rawLang] ? rawLang : 'fr';
+    const script = DEMO_SCRIPTS[langKey];
+
+    const cached = demoAudioCache.get(langKey);
+    if (cached) {
+      res.json(cached);
+      return;
+    }
+
+    try {
+      const ttsResponse = await transcribeAi.models.generateContent({
+        model: 'gemini-3.8-flash-lite-tts',
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: script.text,
+                speechMetadata: {
+                  style: 'Natural, clear voice note recorded on a phone',
+                },
+              },
+            ],
+          },
+        ],
+        config: {
+          responseModalities: ['AUDIO'],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: 'Kore' },
+            },
+          },
+        },
+      });
+
+      const base64Audio =
+        ttsResponse.candidates?.[0]?.content?.parts?.[0]?.inlineData?.data ?? null;
+
+      let durationSec = script.durationSec;
+      if (base64Audio) {
+        const wavBytes = Buffer.from(base64Audio, 'base64').length;
+        // 24kHz mono 16-bit PCM = 48000 bytes/sec after 44-byte header
+        if (wavBytes > 44) {
+          durationSec = Math.max(1, Math.round((wavBytes - 44) / 48000));
+        }
+      }
+
+      const payload = {
+        audioBase64: base64Audio,
+        durationSec,
+        fallbackTranscript: script.text,
+      };
+      if (base64Audio) {
+        demoAudioCache.set(langKey, payload);
+      }
+      res.json(payload);
+    } catch (error) {
+      console.warn('[Sonote Demo TTS fallback]', error instanceof Error ? error.message : error);
+      res.json({
+        audioBase64: null,
+        durationSec: script.durationSec,
+        fallbackTranscript: script.text,
+      });
+    }
   });
 
   app.post('/api/transcribe-and-summarize', upload.single('audio'), async (req, res) => {
@@ -266,6 +387,7 @@ async function startServer() {
       const targetLanguage =
         typeof req.body?.targetLanguage === 'string' ? req.body.targetLanguage.trim() : 'auto';
 
+      const durationSec = sanitizeDuration(req.body?.durationSec);
       const base64Audio = file.buffer.toString('base64');
 
       const transcribePrompt =
@@ -292,7 +414,9 @@ async function startServer() {
         }),
       );
 
-      const transcript = sanitizeTranscript(transcribeResponse.text);
+      const rawTranscript = sanitizeTranscript(transcribeResponse.text);
+      const parsedOutput = parseStructuredTranscriptOutput(rawTranscript);
+      const transcript = parsedOutput.transcript;
       if (!transcript) {
         res.status(422).json({
           error:
@@ -301,11 +425,20 @@ async function startServer() {
         return;
       }
 
-      const structured = await generateStructuredSummary(transcript, summaryStyle, targetLanguage);
+      const structured = await generateStructuredSummary(
+        transcript,
+        summaryStyle,
+        targetLanguage,
+        durationSec,
+      );
+
+      const finalSegments =
+        parsedOutput.segments.length > 0 ? parsedOutput.segments : structured.segments;
 
       const payload: TranscribeAndSummarizeResponse = {
         ...structured,
         transcript,
+        segments: finalSegments,
         wordCount: countWords(transcript),
       };
 
@@ -314,6 +447,169 @@ async function startServer() {
       const formatted = formatGeminiError(error);
       res.status(formatted.status).json({ error: formatted.message });
     }
+  });
+
+  app.post('/api/ask-notes', async (req, res) => {
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        res.status(500).json({
+          error:
+            'Clé API Gemini non configurée. Ajoutez GEMINI_API_KEY dans le panneau Settings > Secrets.',
+        });
+        return;
+      }
+
+      const question =
+        typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 600) : '';
+      if (!question) {
+        res.status(400).json({ error: 'Veuillez poser une question.' });
+        return;
+      }
+
+      const rawNotes = Array.isArray(req.body?.notes) ? req.body.notes.slice(0, 40) : [];
+      if (rawNotes.length === 0) {
+        res.status(400).json({ error: 'Aucune note disponible pour répondre.' });
+        return;
+      }
+
+      const uiLang = typeof req.body?.uiLang === 'string' ? req.body.uiLang : 'fr';
+
+      const contextBlocks = rawNotes
+        .map((n: Record<string, unknown>) => {
+          const id = typeof n.id === 'string' ? n.id : '';
+          const title = sanitizeTitle(n.title, 'Note');
+          const summary = sanitizeSummary(n.summary);
+          const keyPoints = sanitizeKeyPoints(n.keyPoints).join(' ; ');
+          const transcriptSnippet = sanitizeTranscript(n.transcript).slice(0, 2200);
+          return `[ID: ${id}]\nTitre: ${title}\nRésumé: ${summary}\nPoints clés: ${keyPoints}\nExtrait transcription: ${transcriptSnippet}`;
+        })
+        .join('\n---\n');
+
+      const askResponse = await withRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-3.5-flash-lite',
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `Question de l'utilisateur : "${question}"\n\nNotes disponibles :\n${contextBlocks}`,
+                },
+              ],
+            },
+          ],
+          config: {
+            thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },
+            systemInstruction: `Tu es Sonote AI. Réponds de manière précise, structurée et concise à la question en te basant UNIQUEMENT sur les notes fournies ci-dessus. Réponds dans la langue de la question (sinon langue par défaut: ${uiLang}). Indique dans citedNoteIds les IDs exacts des notes utilisées. Si l'information n'est pas dans les notes, dis-le clairement.`,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                answer: {
+                  type: Type.STRING,
+                  description: 'Réponse claire et synthétique appuyée sur les notes.',
+                },
+                citedNoteIds: {
+                  type: Type.ARRAY,
+                  items: { type: Type.STRING },
+                  description: 'Liste des IDs exacts des notes citées.',
+                },
+              },
+              required: ['answer', 'citedNoteIds'],
+            },
+          },
+        }),
+      );
+
+      const parsed = JSON.parse((askResponse.text ?? '{}').trim()) as Record<string, unknown>;
+      const validIds = new Set(
+        rawNotes
+          .map((n: Record<string, unknown>) => (typeof n.id === 'string' ? n.id : ''))
+          .filter(Boolean),
+      );
+      const citedNoteIds = Array.isArray(parsed.citedNoteIds)
+        ? parsed.citedNoteIds.filter((id): id is string => typeof id === 'string' && validIds.has(id))
+        : [];
+
+      const payload: AskNotesResponse = {
+        answer: typeof parsed.answer === 'string' ? parsed.answer.trim() : '',
+        citedNoteIds,
+      };
+      res.json(payload);
+    } catch (error) {
+      const formatted = formatGeminiError(error);
+      res.status(formatted.status).json({ error: formatted.message });
+    }
+  });
+
+  // Lightweight local-mode public share store (cloud-signed users store directly in Firestore)
+  const shareStoreDir = path.resolve(__dirname, '.data');
+  const shareStoreFile = path.join(shareStoreDir, 'shared-notes.json');
+  const localShareMap = new Map<string, SharedNoteRecord>();
+  try {
+    if (fs.existsSync(shareStoreFile)) {
+      const raw = JSON.parse(fs.readFileSync(shareStoreFile, 'utf-8')) as SharedNoteRecord[];
+      if (Array.isArray(raw)) {
+        raw.forEach((item) => {
+          if (item && item.shareId) localShareMap.set(item.shareId, item);
+        });
+      }
+    }
+  } catch {
+    // Start with empty share map
+  }
+
+  function persistLocalShares() {
+    try {
+      fs.mkdirSync(shareStoreDir, { recursive: true });
+      fs.writeFileSync(
+        shareStoreFile,
+        JSON.stringify(Array.from(localShareMap.values()).slice(-200)),
+      );
+    } catch {
+      // Non-fatal
+    }
+  }
+
+  app.post('/api/share', (req, res) => {
+    const body = req.body as Record<string, unknown>;
+    const transcript = sanitizeTranscript(body?.transcript);
+    if (!transcript) {
+      res.status(400).json({ error: 'Note vide.' });
+      return;
+    }
+    const shareId = sanitizeNoteId(
+      `loc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`,
+    );
+    const record: SharedNoteRecord = {
+      shareId,
+      ownerId: 'local',
+      title: sanitizeTitle(body?.title),
+      summary: sanitizeSummary(body?.summary),
+      summaryStyle: sanitizeSummaryStyle(body?.summaryStyle),
+      keyPoints: sanitizeKeyPoints(body?.keyPoints),
+      actionItems: sanitizeActionItems(body?.actionItems),
+      transcript,
+      segments: sanitizeTranscriptSegments(body?.segments),
+      category: sanitizeCategory(body?.category),
+      language: sanitizeLanguage(body?.language),
+      durationSec: sanitizeDuration(body?.durationSec),
+      wordCount: countWords(transcript),
+      createdAtMs: Date.now(),
+    };
+    localShareMap.set(shareId, record);
+    persistLocalShares();
+    res.json({ shareId });
+  });
+
+  app.get('/api/share/:shareId', (req, res) => {
+    const shareId = sanitizeNoteId(req.params.shareId || '');
+    const found = localShareMap.get(shareId);
+    if (!found) {
+      res.status(404).json({ error: 'Note partagée introuvable.' });
+      return;
+    }
+    res.json(found);
   });
 
   app.post('/api/summarize', async (req, res) => {

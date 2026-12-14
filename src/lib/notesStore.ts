@@ -2,6 +2,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   limit,
   onSnapshot,
   query,
@@ -25,12 +26,15 @@ import {
   sanitizeSummaryStyle,
   sanitizeTitle,
   sanitizeTranscript,
+  sanitizeTranscriptSegments,
 } from './validation';
 import type {
   ActionItem,
   AudioSourceType,
   NoteCategory,
+  SharedNoteRecord,
   SummaryStyle,
+  TranscriptSegment,
   VoiceNote,
 } from '../types/note';
 
@@ -89,6 +93,7 @@ export function handleFirestoreError(
 export interface NewNoteInput {
   title: string;
   transcript: string;
+  segments?: TranscriptSegment[];
   summary: string;
   summaryStyle: SummaryStyle;
   keyPoints: string[];
@@ -102,6 +107,7 @@ export interface NewNoteInput {
 export type NoteUpdatePatch = Partial<{
   title: string;
   transcript: string;
+  segments: TranscriptSegment[];
   summary: string;
   summaryStyle: SummaryStyle;
   keyPoints: string[];
@@ -118,7 +124,12 @@ function toMillis(ts: unknown): number {
   if (ts instanceof Timestamp) {
     return ts.toMillis();
   }
-  if (ts && typeof ts === 'object' && 'toMillis' in ts && typeof (ts as { toMillis: () => number }).toMillis === 'function') {
+  if (
+    ts &&
+    typeof ts === 'object' &&
+    'toMillis' in ts &&
+    typeof (ts as { toMillis: () => number }).toMillis === 'function'
+  ) {
     return (ts as { toMillis: () => number }).toMillis();
   }
   return Date.now();
@@ -138,11 +149,13 @@ export function subscribeToUserNotes(
       const notes: VoiceNote[] = snapshot.docs.map((docSnap) => {
         const data = docSnap.data();
         const transcript = sanitizeTranscript(data.transcript);
+        const segments = sanitizeTranscriptSegments(data.segments);
         return {
           id: docSnap.id,
           ownerId: typeof data.ownerId === 'string' ? data.ownerId : uid,
           title: sanitizeTitle(data.title),
           transcript,
+          segments: segments.length > 0 ? segments : undefined,
           summary: sanitizeSummary(data.summary),
           summaryStyle: sanitizeSummaryStyle(data.summaryStyle),
           keyPoints: sanitizeKeyPoints(data.keyPoints),
@@ -185,8 +198,9 @@ export async function createCloudNote(
   );
   const path = `notes/${noteId}`;
   const transcript = sanitizeTranscript(input.transcript) || ' ';
+  const segments = sanitizeTranscriptSegments(input.segments);
 
-  const payload = {
+  const payload: Record<string, unknown> = {
     ownerId: uid,
     title: sanitizeTitle(input.title),
     transcript,
@@ -203,6 +217,10 @@ export async function createCloudNote(
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+
+  if (segments.length > 0) {
+    payload.segments = segments;
+  }
 
   try {
     await setDoc(doc(db, 'notes', noteId), payload);
@@ -226,6 +244,9 @@ export async function updateCloudNote(noteId: string, patch: NoteUpdatePatch): P
     const cleanTranscript = sanitizeTranscript(patch.transcript) || ' ';
     updatePayload.transcript = cleanTranscript;
     updatePayload.wordCount = countWords(cleanTranscript);
+  }
+  if (patch.segments !== undefined) {
+    updatePayload.segments = sanitizeTranscriptSegments(patch.segments);
   }
   if (patch.summary !== undefined) {
     updatePayload.summary = sanitizeSummary(patch.summary);
@@ -266,6 +287,105 @@ export async function deleteCloudNote(noteId: string): Promise<void> {
   }
 }
 
+export async function publishPublicShare(note: VoiceNote): Promise<string> {
+  const currentUser = auth.currentUser;
+  const transcript = sanitizeTranscript(note.transcript) || ' ';
+  const segments = sanitizeTranscriptSegments(note.segments);
+
+  if (currentUser && currentUser.emailVerified) {
+    const shareId = sanitizeNoteId(
+      `shr_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 10)}`,
+    );
+    const path = `sharedNotes/${shareId}`;
+    const payload: Record<string, unknown> = {
+      ownerId: currentUser.uid,
+      title: sanitizeTitle(note.title),
+      transcript,
+      summary: sanitizeSummary(note.summary),
+      summaryStyle: sanitizeSummaryStyle(note.summaryStyle),
+      keyPoints: sanitizeKeyPoints(note.keyPoints),
+      actionItems: sanitizeActionItems(note.actionItems),
+      category: sanitizeCategory(note.category),
+      language: sanitizeLanguage(note.language),
+      durationSec: sanitizeDuration(note.durationSec),
+      wordCount: countWords(transcript),
+      createdAt: serverTimestamp(),
+    };
+    if (segments.length > 0) {
+      payload.segments = segments;
+    }
+
+    try {
+      await setDoc(doc(db, 'sharedNotes', shareId), payload);
+      return shareId;
+    } catch (error) {
+      handleFirestoreError(error, OperationType.CREATE, path);
+    }
+  }
+
+  // Fallback for local/anonymous users
+  const res = await fetch('/api/share', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: note.title,
+      transcript,
+      segments,
+      summary: note.summary,
+      summaryStyle: note.summaryStyle,
+      keyPoints: note.keyPoints,
+      actionItems: note.actionItems,
+      category: note.category,
+      language: note.language,
+      durationSec: note.durationSec,
+    }),
+  });
+  const data = (await res.json()) as { shareId?: string; error?: string };
+  if (!res.ok || !data.shareId) {
+    throw new Error(data.error || 'Share failed');
+  }
+  return data.shareId;
+}
+
+export async function fetchPublicShare(rawShareId: string): Promise<SharedNoteRecord | null> {
+  const shareId = sanitizeNoteId(rawShareId);
+  if (shareId.startsWith('loc_')) {
+    const res = await fetch(`/api/share/${encodeURIComponent(shareId)}`);
+    if (!res.ok) return null;
+    return (await res.json()) as SharedNoteRecord;
+  }
+
+  const path = `sharedNotes/${shareId}`;
+  try {
+    const snap = await getDoc(doc(db, 'sharedNotes', shareId));
+    if (!snap.exists()) return null;
+    const data = snap.data();
+    const transcript = sanitizeTranscript(data.transcript);
+    const segments = sanitizeTranscriptSegments(data.segments);
+    return {
+      shareId: snap.id,
+      ownerId: typeof data.ownerId === 'string' ? data.ownerId : '',
+      title: sanitizeTitle(data.title),
+      transcript,
+      segments: segments.length > 0 ? segments : undefined,
+      summary: sanitizeSummary(data.summary),
+      summaryStyle: sanitizeSummaryStyle(data.summaryStyle),
+      keyPoints: sanitizeKeyPoints(data.keyPoints),
+      actionItems: sanitizeActionItems(data.actionItems),
+      category: sanitizeCategory(data.category),
+      language: sanitizeLanguage(data.language),
+      durationSec: sanitizeDuration(data.durationSec),
+      wordCount:
+        typeof data.wordCount === 'number' && Number.isInteger(data.wordCount)
+          ? data.wordCount
+          : countWords(transcript),
+      createdAtMs: toMillis(data.createdAt),
+    };
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, path);
+  }
+}
+
 export function loadLocalNotes(): VoiceNote[] {
   try {
     const raw = localStorage.getItem(LOCAL_STORAGE_KEY);
@@ -291,11 +411,13 @@ export function saveLocalNotes(notes: VoiceNote[]): void {
 export function createLocalNoteObject(input: NewNoteInput): VoiceNote {
   const now = Date.now();
   const transcript = sanitizeTranscript(input.transcript) || ' ';
+  const segments = sanitizeTranscriptSegments(input.segments);
   return {
     id: sanitizeNoteId(`local_${now}_${Math.random().toString(36).slice(2, 7)}`),
     ownerId: 'local',
     title: sanitizeTitle(input.title),
     transcript,
+    segments: segments.length > 0 ? segments : undefined,
     summary: sanitizeSummary(input.summary),
     summaryStyle: sanitizeSummaryStyle(input.summaryStyle),
     keyPoints: sanitizeKeyPoints(input.keyPoints),

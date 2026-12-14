@@ -4,9 +4,15 @@ interface LiveWaveformProps {
   analyser: AnalyserNode | null;
   isRecording: boolean;
   isPaused: boolean;
+  isDark?: boolean;
 }
 
-export function LiveWaveform({ analyser, isRecording, isPaused }: LiveWaveformProps) {
+export function LiveWaveform({
+  analyser,
+  isRecording,
+  isPaused,
+  isDark = false,
+}: LiveWaveformProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
@@ -54,7 +60,6 @@ export function LiveWaveform({ analyser, isRecording, isPaused }: LiveWaveformPr
         } else if (isRecording && isPaused) {
           normalized = 0.14;
         } else {
-          // Subtle calm symmetric baseline when idle
           const wave = Math.sin((i / barCount) * Math.PI);
           normalized = 0.07 + wave * 0.06;
         }
@@ -63,7 +68,14 @@ export function LiveWaveform({ analyser, isRecording, isPaused }: LiveWaveformPr
         const x = i * (barWidth + gap);
         const y = centerY - barHeight / 2;
 
-        ctx.fillStyle = isRecording && !isPaused ? '#e11d48' : isPaused ? '#64748b' : '#cbd5e1';
+        ctx.fillStyle =
+          isRecording && !isPaused
+            ? '#e11d48'
+            : isPaused
+              ? '#64748b'
+              : isDark
+                ? '#334155'
+                : '#cbd5e1';
         ctx.beginPath();
         const radius = Math.min(barWidth / 2, 3 * dpr);
         ctx.roundRect(x, y, barWidth, barHeight, radius);
@@ -80,14 +92,14 @@ export function LiveWaveform({ analyser, isRecording, isPaused }: LiveWaveformPr
     return () => {
       if (rafId) cancelAnimationFrame(rafId);
     };
-  }, [analyser, isRecording, isPaused]);
+  }, [analyser, isDark, isPaused, isRecording]);
 
   return (
     <div className="w-full h-24 sm:h-28 flex items-center justify-center">
       <canvas
         ref={canvasRef}
         className="w-full h-full"
-        aria-label="Visualisation du signal audio"
+        aria-label="Audio waveform"
       />
     </div>
   );
